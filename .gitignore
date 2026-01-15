@@ -1,0 +1,29 @@
+# Dependencias
+node_modules/
+
+# Build outputs
+artifacts/
+cache/
+typechain-types/
+ignition/deployments/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS
+Thumbs.db
