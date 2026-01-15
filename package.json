@@ -9,14 +9,17 @@
     "test:verbose": "hardhat test --verbose",
     "node": "hardhat node",
     "deploy": "hardhat ignition deploy ./ignition/modules/TokenSimple.js",
-    "deploy:local": "hardhat ignition deploy ./ignition/modules/TokenSimple.js --network hardhat",
+    "deploy:local": "hardhat ignition deploy ./ignition/modules/TokenSimple.js --network localhost",
     "clean": "hardhat clean"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "devDependencies": {
+    "@nomicfoundation/hardhat-ignition": "^0.15.0",
+    "@nomicfoundation/hardhat-ignition-ethers": "^0.15.0",
     "@nomicfoundation/hardhat-toolbox": "^6.1.0",
+    "dotenv": "^17.2.3",
     "ethers": "^6.16.0",
     "hardhat": "^2.28.3"
   }

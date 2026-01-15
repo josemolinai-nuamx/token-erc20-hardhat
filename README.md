@@ -63,7 +63,12 @@ npm install
 Esto instalará:
 - `hardhat@2`: Framework de desarrollo
 - `@nomicfoundation/hardhat-toolbox`: Herramientas recomendadas (ethers.js, mocha, chai)
+- `@nomicfoundation/hardhat-ignition`: Sistema de deployment declarativo
+- `@nomicfoundation/hardhat-ignition-ethers`: Integración de Ignition con ethers.js
 - `ethers`: Librería para interactuar con contratos Ethereum
+- `dotenv`: Gestión de variables de entorno
+
+> 💡 **Nota:** `hardhat-toolbox` declara `hardhat-ignition` como *peer dependency*, por lo que se incluyen explícitamente en `package.json` para garantizar su instalación correcta.
 
 ---
 
@@ -228,43 +233,125 @@ Sending deployment transaction [ TokenSimple ]
 Waiting for confirmations (1 confirmations, timeout: 40000ms)
 ```
 
-### En Testnet (Ejemplos)
+> ⚠️ **Nota:** Este comando usa la red Hardhat en memoria (efímera). El contrato se despliega correctamente pero se pierde al terminar el comando. Para un deployment persistente, ver la siguiente sección.
 
-#### Sepolia (Testnet Ethereum)
+### Deployment Local Persistente (Recomendado para desarrollo)
 
-1. **Obtener testnet ETH** de un [faucet](https://sepoliafaucet.com)
+Para mantener el contrato desplegado mientras desarrollas, necesitas ejecutar un nodo Hardhat persistente.
 
-2. **Crear archivo `.env`** (NUNCA comitear a git):
+#### Paso 1: Iniciar el nodo local
+
+En una **Terminal 1**, inicia el nodo:
+
 ```bash
-SEPOLIA_RPC_URL=https://sepolia.infura.io/v3/YOUR_INFURA_KEY
-PRIVATE_KEY=tu_clave_privada_sin_0x
+npm run node
 ```
 
-3. **Actualizar `hardhat.config.js`**:
+**Output esperado:**
+```
+Started HTTP and WebSocket JSON-RPC server at http://127.0.0.1:8545/
+
+Accounts
+========
+
+WARNING: These accounts, and their private keys, are publicly known.
+Any funds sent to them on Mainnet or any other live network WILL BE LOST.
+
+Account #0: 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266 (10000 ETH)
+Private Key: 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
+
+Account #1: 0x70997970C51812dc3A010C7d01b50e0d17dc79C8 (10000 ETH)
+Private Key: 0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d
+
+... (18 cuentas adicionales)
+```
+
+> 💡 **Importante:** No cierres esta terminal. El nodo debe permanecer activo.
+
+#### Paso 2: Desplegar el contrato
+
+En una **Terminal 2** (nueva terminal), ejecuta el deployment:
+
+```bash
+npm run deploy:local
+```
+
+O usando el comando completo:
+
+```bash
+npx hardhat ignition deploy ./ignition/modules/TokenSimple.js --network localhost
+```
+
+**Output esperado:**
+```
+Hardhat Ignition 🚀
+
+Deploying [ TokenSimpleModule ]
+
+Batch #1
+  Executed TokenSimpleModule#TokenSimple
+
+[ TokenSimpleModule ] successfully deployed 🚀
+
+Deployed Addresses
+
+TokenSimpleModule#TokenSimple - 0x5FbDB2315678afecb367f032d93F642f64180aa3
+```
+
+#### Paso 3: Interactuar con el contrato
+
+Con el nodo activo, puedes usar la consola de Hardhat:
+
+```bash
+npx hardhat console --network localhost
+```
+
 ```javascript
-require("dotenv").config();
-
-module.exports = {
-  // ... configuración existente ...
-  networks: {
-    // ... redes existentes ...
-    sepolia: {
-      url: process.env.SEPOLIA_RPC_URL,
-      accounts: [process.env.PRIVATE_KEY],
-    },
-  },
-};
+// En la consola de Hardhat
+const token = await ethers.getContractAt("TokenSimple", "0x5FbDB2315678afecb367f032d93F642f64180aa3");
+await token.name();        // 'EduToken'
+await token.symbol();      // 'EDU'
+await token.totalSupply(); // 1000000n
 ```
 
-4. **Instalar dotenv**:
-```bash
-npm install --save-dev dotenv
-```
+#### Diferencia entre redes
 
-5. **Desplegar en Sepolia**:
-```bash
-npx hardhat ignition deploy ./ignition/modules/TokenSimple.js --network sepolia
-```
+| Red | Comando | Persistencia | Uso recomendado |
+|-----|---------|--------------|------------------|
+| `hardhat` (default) | `npm run deploy` | ❌ Efímera | Tests rápidos |
+| `localhost` | `npm run deploy:local` | ✅ Persistente* | Desarrollo interactivo |
+| `sepolia` | `--network sepolia` | ✅ Permanente | Deploy real en testnet |
+
+\* *Mientras el nodo esté activo. Al reiniciar el nodo, se pierde el estado.*
+
+#### Cuentas de prueba disponibles
+
+El nodo Hardhat provee 20 cuentas pre-fondeadas con 10,000 ETH cada una. Las primeras 3:
+
+| # | Dirección | Clave Privada |
+|---|-----------|---------------|
+| 0 | `0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266` | `0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80` |
+| 1 | `0x70997970C51812dc3A010C7d01b50e0d17dc79C8` | `0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d` |
+| 2 | `0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC` | `0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a` |
+
+> ⚠️ **NUNCA** uses estas claves en redes reales (mainnet). Son públicas y cualquier fondo enviado será robado.
+
+#### Conectar MetaMask al nodo local
+
+1. **Agregar red personalizada en MetaMask:**
+   - Nombre: `Hardhat Local`
+   - RPC URL: `http://127.0.0.1:8545`
+   - Chain ID: `31337`
+   - Símbolo: `ETH`
+
+2. **Importar cuenta de prueba:**
+   - Copiar una clave privada de la tabla anterior
+   - En MetaMask: *Importar cuenta* → Pegar clave privada
+
+3. **Agregar token EDU:**
+   - En MetaMask: *Importar tokens*
+   - Dirección del contrato: `0x5FbDB2315678afecb367f032d93F642f64180aa3`
+   - MetaMask detectará automáticamente el símbolo y decimales
 
 ---
 
@@ -350,6 +437,29 @@ await decreaseTx.wait();
 ---
 
 ## Solución de Problemas
+
+### Error HH303: "Unrecognized task 'ignition'"
+
+**Causa**: Las dependencias de Hardhat Ignition no están correctamente instaladas. El paquete `hardhat-toolbox` declara `hardhat-ignition` como *peer dependency*, lo que puede causar que no se instale automáticamente.
+
+**Solución 1** - Reinstalación limpia (recomendada):
+
+```bash
+rm -rf node_modules package-lock.json
+npm install
+```
+
+**Solución 2** - Instalar explícitamente las dependencias:
+
+```bash
+npm install --save-dev @nomicfoundation/hardhat-ignition @nomicfoundation/hardhat-ignition-ethers
+```
+
+**Verificar** que el comando ignition está disponible:
+
+```bash
+npx hardhat --help | grep ignition
+```
 
 ### Error: "Cannot find module '@nomicfoundation/hardhat-toolbox'"
 
